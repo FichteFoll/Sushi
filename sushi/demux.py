@@ -125,13 +125,24 @@ class SCXviD(object):
                 raise SushiError("Couldn't invoke ffmpeg, check that it's installed")
             raise
 
-        try:
-            scxvid_process = subprocess.Popen(['SCXvid', log_path], stdin=ffmpeg_process.stdout)
-        except OSError as e:
+        last_error = None
+        for scxvid_name in ['SCXvid', 'scxvid']:
+            try:
+                scxvid_process = subprocess.Popen([scxvid_name, log_path], stdin=ffmpeg_process.stdout)
+                last_error = None
+                break
+            except OSError as e:
+                if e.errno == 2:
+                    last_error = e
+                else:
+                    ffmpeg_process.kill()
+                    raise
+        if last_error is not None:
             ffmpeg_process.kill()
-            if e.errno == 2:
-                raise SushiError("Couldn't invoke scxvid, check that it's installed")
-            raise
+            if last_error.errno == 2:
+                raise SushiError("Couldn't invoke scxvid, check that it's installed") from last_error
+            else:
+                raise last_error
         scxvid_process.wait()
 
 
